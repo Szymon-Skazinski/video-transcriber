@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "video-transcriber"
+version = "0.1.0"
+description = "macOS/Windows PySide6 GUI wrapper for FFmpeg (MP3 conversion) and local faster-whisper transcription"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.6.0",
+    "faster-whisper>=1.0.3",
+]
+
+[project.optional-dependencies]
+build = [
+    "pyinstaller>=6.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]

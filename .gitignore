@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+venv/
+env/
+
+# Build & PyInstaller
+build/
+dist/
+*.spec
+
+# Testing & caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# macOS / Windows OS files
+.DS_Store
+Thumbs.db
+
+# IntelliJ IDEA / PyCharm (user-specific files)
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/httpRequests/
+*.iml
+
+# Local media & downloaded models
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.mp3
+*.wav
+*.srt
+*.txt
+!requirements.txt
