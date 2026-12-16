@@ -2,11 +2,13 @@
 set -euo pipefail
 
 # Build a standalone macOS .app bundle (dist/VideoTranscriber.app)
+# and a Homebrew-ready zip archive (dist/VideoTranscriber-macos-arm64.zip).
 # Run on macOS inside your activated .venv:
 #   chmod +x build_macos.sh
 #   ./build_macos.sh
 
 APP_NAME="VideoTranscriber"
+ZIP_PATH="dist/${APP_NAME}-macos-arm64.zip"
 
 if ! command -v pyinstaller >/dev/null 2>&1; then
   echo "Błąd: pyinstaller nie jest zainstalowany w aktywnym środowisku."
@@ -44,6 +46,10 @@ pyinstaller \
   "${EXTRA_ARGS[@]}" \
   main.py
 
+ditto -c -k --sequesterRsrc --keepParent "dist/${APP_NAME}.app" "$ZIP_PATH"
+SHA256="$(shasum -a 256 "$ZIP_PATH" | awk '{print $1}')"
+
 echo ""
-echo "Gotowe! Aplikacja została zbudowana w: dist/${APP_NAME}.app"
-echo "Możesz przenieść dist/${APP_NAME}.app do folderu /Applications."
+echo "Gotowe! Aplikacja: dist/${APP_NAME}.app"
+echo "Archiwum Homebrew: ${ZIP_PATH}"
+echo "SHA256:            ${SHA256}"

@@ -59,7 +59,27 @@ chmod +x build_macos.sh
 ./build_macos.sh
 ```
 
-Gotowa aplikacja powstanie w `dist/VideoTranscriber.app` — możesz ją skopiować do `/Applications` i uruchamiać dwuklikiem z Findera.
+Gotowa aplikacja powstanie w `dist/VideoTranscriber.app` (oraz archiwum `dist/VideoTranscriber-macos-arm64.zip` z wyliczoną sumą `SHA256`).
+
+---
+
+## Dystrybucja i instalacja przez Homebrew (macOS)
+
+Projekt zawiera gotową definicję **Homebrew Cask** (`Casks/video-transcriber.rb`) oraz automatyczny workflow **GitHub Actions** (`.github/workflows/release-macos.yml`), który buduje `.app` na wirtualnym Macu (`macos-latest`).
+
+1. Wypchnij repozytorium na GitHuba i podmień `<TWOJ-NICK-GITHUB>` w pliku `Casks/video-transcriber.rb`.
+2. Utwórz i wypchnij tag wersji:
+   ```bash
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+3. GitHub Actions automatycznie uruchomi testy, zbuduje `VideoTranscriber-macos-arm64.zip`, wyliczy `SHA256` i opublikuje **GitHub Release**.
+4. (Opcjonalnie) Wklej wygenerowany `SHA256` do `Casks/video-transcriber.rb` zamiast `:no_check`.
+5. Na Macu zainstaluj aplikację (wraz z automatyczną instalacją `ffmpeg`):
+   ```bash
+   brew tap <TWOJ-NICK-GITHUB>/video-transcriber https://github.com/<TWOJ-NICK-GITHUB>/video-transcriber
+   brew install --cask video-transcriber
+   ```
 
 ---
 
