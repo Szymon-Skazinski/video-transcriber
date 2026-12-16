@@ -73,13 +73,14 @@ def build_txt(segments: Sequence[TranscriptSegment]) -> str:
 
 def build_srt(segments: Sequence[TranscriptSegment]) -> str:
     blocks: list[str] = []
-    for idx, seg in enumerate(segments, start=1):
+    for seg in segments:
         text = seg.text.strip()
         if not text:
             continue
+        srt_index = len(blocks) + 1
         start_ts = format_srt_timestamp(seg.start)
         end_ts = format_srt_timestamp(max(seg.end, seg.start + 0.05))
-        blocks.append(f"{idx}\n{start_ts} --> {end_ts}\n{text}")
+        blocks.append(f"{srt_index}\n{start_ts} --> {end_ts}\n{text}")
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
