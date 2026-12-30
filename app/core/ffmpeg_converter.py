@@ -115,6 +115,27 @@ def probe_duration_seconds(ffmpeg_bin: str, input_path: Path) -> Optional[float]
     return total if total > 0 else None
 
 
+def _safe_unlink(path: Path) -> None:
+    try:
+        if path.exists():
+            path.unlink(missing_ok=True)
+    except OSError:
+        log.warning("Nie udało się usunąć częściowego pliku: %s", path)
+
+
+def _terminate_process(proc: subprocess.Popen) -> None:
+    if proc.poll() is not None:
+        return
+    try:
+        proc.terminate()
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=3)
+    except OSError:
+        pass
+
+
 def convert_to_mp3(
     input_path: Path,
     output_path: Path,
@@ -122,6 +143,7 @@ def convert_to_mp3(
     ffmpeg_path: Optional[str] = None,
     on_progress: Optional[Callable[[int], None]] = None,
     is_cancelled: Optional[Callable[[], bool]] = None,
+    on_process: Optional[Callable[[Optional[subprocess.Popen]], None]] = None,
 ) -> Path:
     """
     Convert a video/audio file to MP3 using FFmpeg, reporting 0-100% progress.
@@ -137,8 +159,14 @@ def convert_to_mp3(
     if not input_path.is_file():
         raise FFmpegError(f"Plik wejściowy nie istnieje: {input_path}")
 
+    if is_cancelled and is_cancelled():
+        raise CancelledError("Konwersja została anulowana przez użytkownika.")
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     total_duration = probe_duration_seconds(ffmpeg_bin, input_path)
+
+    if is_cancelled and is_cancelled():
+        raise CancelledError("Konwersja została anulowana przez użytkownika.")
 
     cmd = [
         ffmpeg_bin,
@@ -173,15 +201,15 @@ def convert_to_mp3(
         bufsize=1,
         creationflags=_subprocess_flags(),
     )
+    if on_process:
+        on_process(proc)
 
     try:
         assert proc.stdout is not None
         for raw_line in proc.stdout:
             if is_cancelled and is_cancelled():
-                proc.terminate()
-                proc.wait(timeout=5)
-                if output_path.exists():
-                    output_path.unlink(missing_ok=True)
+                _terminate_process(proc)
+                _safe_unlink(output_path)
                 raise CancelledError("Konwersja została anulowana przez użytkownika.")
 
             line = raw_line.strip()
@@ -201,14 +229,21 @@ def convert_to_mp3(
     except CancelledError:
         raise
     except Exception as exc:
-        proc.kill()
-        if output_path.exists():
-            output_path.unlink(missing_ok=True)
+        _terminate_process(proc)
+        _safe_unlink(output_path)
+        if is_cancelled and is_cancelled():
+            raise CancelledError("Konwersja została anulowana przez użytkownika.") from exc
         raise FFmpegError(f"Błąd podczas uruchamiania FFmpeg: {exc}") from exc
+    finally:
+        if on_process:
+            on_process(None)
+
+    if is_cancelled and is_cancelled():
+        _safe_unlink(output_path)
+        raise CancelledError("Konwersja została anulowana przez użytkownika.")
 
     if return_code != 0:
-        if output_path.exists():
-            output_path.unlink(missing_ok=True)
+        _safe_unlink(output_path)
         details = stderr_output.strip() or f"kod wyjścia {return_code}"
         log.error("FFmpeg zakończył się kodem %s: %s", return_code, details)
         raise FFmpegError(f"Konwersja FFmpeg nie powiodła się:\n{details}")

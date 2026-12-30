@@ -618,7 +618,7 @@ class MainWindow(QMainWindow):
             self.output_dir_edit.clear()
 
     def _update_controls_state(self) -> None:
-        running = self._worker is not None and self._worker.isRunning()
+        running = self._worker is not None
         mp3_enabled = self.convert_cb.isChecked()
         whisper_enabled = self.transcribe_cb.isChecked()
 
@@ -649,7 +649,7 @@ class MainWindow(QMainWindow):
             self.status_label.setText("Zaznacz przynajmniej jedno zadanie (MP3 lub Transkrypcja).")
 
     def _start_processing(self) -> None:
-        if self._selected_file is None:
+        if self._worker is not None or self._selected_file is None:
             return
 
         do_mp3 = self.convert_cb.isChecked()

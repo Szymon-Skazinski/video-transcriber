@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import ctypes
 import logging
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Sequence
@@ -88,12 +90,27 @@ def build_srt(segments: Sequence[TranscriptSegment]) -> str:
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
+def _cuda_runtime_available() -> bool:
+    """Verify CUDA 12 cuBLAS runtime library is loadable before selecting GPU."""
+    lib_name = "cublas64_12.dll" if sys.platform == "win32" else "libcublas.so.12"
+    try:
+        ctypes.CDLL(lib_name)
+        return True
+    except OSError:
+        return False
+
+
 def _detect_device_and_compute() -> tuple[str, str]:
     try:
         import ctranslate2
 
         if ctranslate2.get_cuda_device_count() > 0:
-            return "cuda", "float16"
+            if _cuda_runtime_available():
+                return "cuda", "float16"
+            log.warning(
+                "Wykryto GPU CUDA, ale brak biblioteki cuBLAS 12 (np. cublas64_12.dll) — "
+                "przełączam na CPU (int8)."
+            )
     except Exception:
         pass
     # Optimal for Apple Silicon (M1/M2/M3/M4) and x86 CPUs
@@ -186,6 +203,9 @@ class WhisperTranscriber:
                 vad_filter=True,
                 vad_parameters={"min_silence_duration_ms": 500},
             )
+
+            if is_cancelled and is_cancelled():
+                raise CancelledError("Transkrypcja została anulowana przez użytkownika.")
 
             total_duration = float(getattr(info, "duration", 0.0) or 0.0)
             detected_lang = getattr(info, "language", language or "auto")
