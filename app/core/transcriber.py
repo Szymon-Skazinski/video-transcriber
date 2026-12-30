@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from app.core.ffmpeg_converter import CancelledError
+
+
+log = logging.getLogger("videotranscriber.whisper")
 
 
 class TranscriptionError(RuntimeError):
@@ -122,6 +126,7 @@ class WhisperTranscriber:
         if self._cached_model is not None and self._cached_key == cache_key:
             return self._cached_model
 
+        log.info("Ładowanie modelu %s (%s/%s)", model_size, device, compute_type)
         if on_status:
             on_status(
                 f"Ładowanie modelu Whisper '{model_size}' ({device}/{compute_type})… "
@@ -135,6 +140,7 @@ class WhisperTranscriber:
                 compute_type=compute_type,
             )
         except Exception as exc:
+            log.exception("Błąd ładowania modelu Whisper")
             raise TranscriptionError(
                 f"Nie udało się załadować modelu Whisper '{model_size}':\n{exc}"
             ) from exc
@@ -212,6 +218,7 @@ class WhisperTranscriber:
         except CancelledError:
             raise
         except Exception as exc:
+            log.exception("Błąd transkrypcji")
             raise TranscriptionError(f"Błąd podczas transkrypcji Whisper:\n{exc}") from exc
 
         output_dir.mkdir(parents=True, exist_ok=True)

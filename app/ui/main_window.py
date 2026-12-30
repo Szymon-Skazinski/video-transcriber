@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -33,6 +34,13 @@ from app.core.transcriber import (
     SUPPORTED_LANGUAGES,
     WHISPER_MODELS,
     WhisperTranscriber,
+)
+from app.logging_setup import (
+    QtLogHandler,
+    clear_memory_log,
+    environment_report,
+    get_log_dir,
+    get_memory_log_text,
 )
 from app.ui.worker import ProcessingWorker, TaskOptions
 
@@ -158,8 +166,9 @@ class DropZoneFrame(QFrame):
 class MainWindow(QMainWindow):
     """Main application window for FFmpeg MP3 conversion and Whisper transcription."""
 
-    def __init__(self) -> None:
+    def __init__(self, log_handler: Optional[QtLogHandler] = None) -> None:
         super().__init__()
+        self._log_handler = log_handler
         self.setWindowTitle("Video Transcriber – FFmpeg & Whisper")
         self.setMinimumSize(720, 740)
         self.resize(780, 800)
@@ -187,9 +196,79 @@ class MainWindow(QMainWindow):
         root.setSpacing(14)
 
         root.addLayout(self._build_header())
-        root.addWidget(self._build_source_tabs())
-        root.addWidget(self._build_tasks_card())
-        root.addWidget(self._build_progress_card(), stretch=1)
+
+        self.main_tabs = QTabWidget()
+        work_page = QWidget()
+        work_layout = QVBoxLayout(work_page)
+        work_layout.setContentsMargins(0, 12, 0, 0)
+        work_layout.setSpacing(14)
+        work_layout.addWidget(self._build_source_tabs())
+        work_layout.addWidget(self._build_tasks_card())
+        work_layout.addWidget(self._build_progress_card(), stretch=1)
+        self.main_tabs.addTab(work_page, "Przetwarzanie")
+        self.main_tabs.addTab(self._build_logs_tab(), "Logi")
+        root.addWidget(self.main_tabs, stretch=1)
+
+    def _build_logs_tab(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
+
+        row = QHBoxLayout()
+        export_btn = QPushButton("Eksportuj logi…")
+        export_btn.setObjectName("PrimaryButton")
+        export_btn.clicked.connect(self._export_logs)
+        copy_btn = QPushButton("Kopiuj")
+        copy_btn.clicked.connect(
+            lambda: QApplication.clipboard().setText(self.log_view.toPlainText())
+        )
+        clear_btn = QPushButton("Wyczyść")
+        clear_btn.clicked.connect(self._clear_logs)
+        folder_btn = QPushButton("Otwórz folder logów")
+        folder_btn.clicked.connect(lambda: _open_folder_in_file_manager(get_log_dir()))
+        row.addWidget(export_btn)
+        row.addWidget(copy_btn)
+        row.addWidget(clear_btn)
+        row.addStretch()
+        row.addWidget(folder_btn)
+        layout.addLayout(row)
+
+        self.log_view = QPlainTextEdit()
+        self.log_view.setObjectName("TranscriptPreview")
+        self.log_view.setReadOnly(True)
+        self.log_view.setMaximumBlockCount(5000)
+        self.log_view.setPlainText(get_memory_log_text())
+        layout.addWidget(self.log_view, stretch=1)
+
+        if self._log_handler is not None:
+            self._log_handler.emitter.message.connect(self.log_view.appendPlainText)
+        return page
+
+    def _export_logs(self) -> None:
+        default_name = f"video-transcriber-logs-{datetime.now():%Y%m%d-%H%M%S}.txt"
+        target, _ = QFileDialog.getSaveFileName(
+            self, "Eksportuj logi", str(Path.home() / default_name), "Pliki tekstowe (*.txt)"
+        )
+        if not target:
+            return
+        content = (
+            "=== Środowisko ===\n"
+            + environment_report()
+            + "\n\n=== Logi ===\n"
+            + get_memory_log_text()
+            + "\n"
+        )
+        try:
+            Path(target).write_text(content, encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.critical(self, "Błąd eksportu", str(exc))
+            return
+        self.status_label.setText(f"Wyeksportowano logi: {target}")
+
+    def _clear_logs(self) -> None:
+        clear_memory_log()
+        self.log_view.clear()
 
     def _build_header(self) -> QHBoxLayout:
         row = QHBoxLayout()

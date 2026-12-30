@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +10,9 @@ from PySide6.QtCore import QThread, Signal
 
 from app.core.ffmpeg_converter import CancelledError, FFmpegError, convert_to_mp3
 from app.core.transcriber import TranscriptionError, WhisperTranscriber
+
+
+log = logging.getLogger("videotranscriber.worker")
 
 
 @dataclass(frozen=True)
@@ -60,6 +64,7 @@ class ProcessingWorker(QThread):
 
     def run(self) -> None:
         opts = self._options
+        log.info("Start zadania: %s", opts)
         saved_files: list[str] = []
         plain_text = ""
 
@@ -124,15 +129,19 @@ class ProcessingWorker(QThread):
                 plain_text = result.plain_text
 
             self.progress_changed.emit(100)
+            log.info("Zakończono pomyślnie: %s", saved_files)
             self.status_changed.emit("Zakończono pomyślnie.")
             self.finished_ok.emit(saved_files, plain_text)
 
         except CancelledError:
+            log.warning("Zadanie anulowane")
             self.status_changed.emit("Zadanie zostało anulowane.")
             self.cancelled.emit()
         except (FFmpegError, TranscriptionError) as exc:
+            log.error("Błąd przetwarzania: %s", exc)
             self.status_changed.emit("Wystąpił błąd podczas przetwarzania.")
             self.failed.emit(str(exc))
         except Exception as exc:
+            log.exception("Nieoczekiwany błąd")
             self.status_changed.emit("Nieoczekiwany błąd.")
             self.failed.emit(f"Nieoczekiwany błąd aplikacji:\n{exc}")

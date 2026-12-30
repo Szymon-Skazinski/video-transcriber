@@ -1,5 +1,5 @@
 cask "video-transcriber" do
-  version "0.1.0"
+  version "0.1.1"
   # Po pierwszym buildzie w GitHub Actions wklej tutaj sumę SHA256 z opisu Release
   sha256 :no_check
 

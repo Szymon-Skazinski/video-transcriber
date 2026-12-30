@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -7,6 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Callable, Optional
+
+
+log = logging.getLogger("videotranscriber.ffmpeg")
 
 
 class FFmpegError(RuntimeError):
@@ -155,6 +159,7 @@ def convert_to_mp3(
         str(output_path),
     ]
 
+    log.info("Uruchamianie FFmpeg: %s", " ".join(cmd))
     if on_progress:
         on_progress(0)
 
@@ -205,8 +210,10 @@ def convert_to_mp3(
         if output_path.exists():
             output_path.unlink(missing_ok=True)
         details = stderr_output.strip() or f"kod wyjścia {return_code}"
+        log.error("FFmpeg zakończył się kodem %s: %s", return_code, details)
         raise FFmpegError(f"Konwersja FFmpeg nie powiodła się:\n{details}")
 
+    log.info("Konwersja zakończona: %s", output_path)
     if on_progress:
         on_progress(100)
 
