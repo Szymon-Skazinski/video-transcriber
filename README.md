@@ -77,8 +77,9 @@ Projekt zawiera gotową definicję **Homebrew Cask** (`Casks/video-transcriber.r
 4. (Opcjonalnie) Wklej wygenerowany `SHA256` do `Casks/video-transcriber.rb` zamiast `:no_check`.
 5. Na Macu zainstaluj aplikację (wraz z automatyczną instalacją `ffmpeg`):
    ```bash
-   brew tap <TWOJ-NICK-GITHUB>/video-transcriber https://github.com/<TWOJ-NICK-GITHUB>/video-transcriber
-   brew install --cask video-transcriber
+   brew tap Szymon-Skazinski/video-transcriber https://github.com/Szymon-Skazinski/video-transcriber
+   brew trust Szymon-Skazinski/video-transcriber   # wymagane w Homebrew 6.0+ (Tap Trust)
+   brew install --cask Szymon-Skazinski/video-transcriber/video-transcriber
    ```
 
 ---

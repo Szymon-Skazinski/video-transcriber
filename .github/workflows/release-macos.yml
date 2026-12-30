@@ -84,5 +84,6 @@ jobs:
             ### Instalacja przez Homebrew
             ```bash
             brew tap ${{ github.repository_owner }}/video-transcriber https://github.com/${{ github.repository }}
-            brew install --cask video-transcriber
+            brew trust ${{ github.repository_owner }}/video-transcriber   # Homebrew 6.0+ (Tap Trust)
+            brew install --cask ${{ github.repository_owner }}/video-transcriber/video-transcriber
             ```
