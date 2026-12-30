@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -24,6 +25,8 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -66,6 +69,12 @@ FILE_DIALOG_FILTER = (
 )
 
 
+def _sanitize_output_stem(raw: str) -> str:
+    """Remove characters disallowed in filenames on Windows/macOS and trim edges."""
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "", raw).strip().strip(".")
+    return cleaned
+
+
 def _format_file_size(num_bytes: int) -> str:
     size = float(num_bytes)
     for unit in ("B", "KB", "MB", "GB"):
@@ -93,7 +102,8 @@ class DropZoneFrame(QFrame):
         super().__init__(parent)
         self.setObjectName("DropZone")
         self.setAcceptDrops(True)
-        self.setMinimumHeight(92)
+        self.setMinimumHeight(88)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setProperty("dragActive", False)
 
         layout = QVBoxLayout(self)
@@ -170,8 +180,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._log_handler = log_handler
         self.setWindowTitle("Video Transcriber – FFmpeg & Whisper")
-        self.setMinimumSize(720, 740)
-        self.resize(780, 800)
+        self.setMinimumSize(720, 780)
+        self.resize(780, 860)
 
         self._selected_file: Optional[Path] = None
         self._custom_output_dir: Optional[Path] = None
@@ -200,12 +210,19 @@ class MainWindow(QMainWindow):
         self.main_tabs = QTabWidget()
         work_page = QWidget()
         work_layout = QVBoxLayout(work_page)
-        work_layout.setContentsMargins(0, 12, 0, 0)
+        work_layout.setContentsMargins(12, 12, 12, 12)
         work_layout.setSpacing(14)
         work_layout.addWidget(self._build_source_tabs())
         work_layout.addWidget(self._build_tasks_card())
         work_layout.addWidget(self._build_progress_card(), stretch=1)
-        self.main_tabs.addTab(work_page, "Przetwarzanie")
+
+        work_scroll = QScrollArea()
+        work_scroll.setWidgetResizable(True)
+        work_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        work_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        work_scroll.setWidget(work_page)
+
+        self.main_tabs.addTab(work_scroll, "Przetwarzanie")
         self.main_tabs.addTab(self._build_logs_tab(), "Logi")
         root.addWidget(self.main_tabs, stretch=1)
 
@@ -301,6 +318,7 @@ class MainWindow(QMainWindow):
 
     def _build_source_tabs(self) -> QTabWidget:
         self.source_tabs = QTabWidget()
+        self.source_tabs.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
         # Tab 1: Local file
         local_tab = QWidget()
@@ -319,8 +337,10 @@ class MainWindow(QMainWindow):
         file_btn_row.addStretch()
         local_layout.addLayout(file_btn_row)
 
-        out_row = QHBoxLayout()
-        out_row.setSpacing(8)
+        form_grid = QGridLayout()
+        form_grid.setHorizontalSpacing(8)
+        form_grid.setVerticalSpacing(8)
+
         out_label = QLabel("Folder zapisu:")
         out_label.setObjectName("MutedLabel")
         self.output_dir_edit = QLineEdit()
@@ -333,11 +353,28 @@ class MainWindow(QMainWindow):
         self.reset_out_btn = QPushButton("Domyślny")
         self.reset_out_btn.clicked.connect(self._reset_output_dir)
 
-        out_row.addWidget(out_label)
-        out_row.addWidget(self.output_dir_edit, stretch=1)
-        out_row.addWidget(self.choose_out_btn)
-        out_row.addWidget(self.reset_out_btn)
-        local_layout.addLayout(out_row)
+        name_label = QLabel("Nazwa pliku:")
+        name_label.setObjectName("MutedLabel")
+        self.output_name_edit = QLineEdit()
+        self.output_name_edit.setPlaceholderText(
+            "Domyślnie: taka jak plik źródłowy (bez rozszerzenia)"
+        )
+        self.output_name_edit.setToolTip(
+            "Opcjonalna wspólna nazwa dla plików wynikowych (.mp3, .txt, .srt) bez rozszerzenia."
+        )
+        self.reset_name_btn = QPushButton("Domyślna")
+        self.reset_name_btn.clicked.connect(self.output_name_edit.clear)
+
+        form_grid.addWidget(out_label, 0, 0)
+        form_grid.addWidget(self.output_dir_edit, 0, 1)
+        form_grid.addWidget(self.choose_out_btn, 0, 2)
+        form_grid.addWidget(self.reset_out_btn, 0, 3)
+
+        form_grid.addWidget(name_label, 1, 0)
+        form_grid.addWidget(self.output_name_edit, 1, 1, 1, 2)
+        form_grid.addWidget(self.reset_name_btn, 1, 3)
+        form_grid.setColumnStretch(1, 1)
+        local_layout.addLayout(form_grid)
 
         self.source_tabs.addTab(local_tab, "Plik z dysku")
 
@@ -372,6 +409,7 @@ class MainWindow(QMainWindow):
     def _build_tasks_card(self) -> QFrame:
         card = QFrame()
         card.setObjectName("Card")
+        card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         layout = QVBoxLayout(card)
         layout.setContentsMargins(16, 14, 16, 16)
         layout.setSpacing(12)
@@ -454,6 +492,7 @@ class MainWindow(QMainWindow):
     def _build_progress_card(self) -> QFrame:
         card = QFrame()
         card.setObjectName("Card")
+        card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         layout = QVBoxLayout(card)
         layout.setContentsMargins(16, 14, 16, 16)
         layout.setSpacing(10)
@@ -497,6 +536,7 @@ class MainWindow(QMainWindow):
         self.preview_edit = QPlainTextEdit()
         self.preview_edit.setObjectName("TranscriptPreview")
         self.preview_edit.setReadOnly(True)
+        self.preview_edit.setMinimumHeight(110)
         self.preview_edit.setPlaceholderText(
             "Tutaj pojawi się podgląd transkrypcji na żywo oraz lista zapisanych plików…"
         )
@@ -549,6 +589,9 @@ class MainWindow(QMainWindow):
         self.drop_zone.set_selected_file(path)
         if self._custom_output_dir is None:
             self.output_dir_edit.setText(str(path.parent))
+        self.output_name_edit.setPlaceholderText(
+            f"Domyślnie: {path.stem} (bez rozszerzenia)"
+        )
         self.status_label.setText(f"Gotowy do przetworzenia: {path.name}")
         self._update_controls_state()
 
@@ -589,6 +632,8 @@ class MainWindow(QMainWindow):
         self.choose_file_btn.setEnabled(not running)
         self.choose_out_btn.setEnabled(not running)
         self.reset_out_btn.setEnabled(not running)
+        self.output_name_edit.setEnabled(not running)
+        self.reset_name_btn.setEnabled(not running)
         self.ffmpeg_pick_btn.setEnabled(not running)
         self.drop_zone.setAcceptDrops(not running)
 
@@ -623,6 +668,19 @@ class MainWindow(QMainWindow):
             )
             return
 
+        raw_name = self.output_name_edit.text().strip()
+        output_stem: Optional[str] = None
+        if raw_name:
+            output_stem = _sanitize_output_stem(raw_name)
+            if not output_stem:
+                QMessageBox.warning(
+                    self,
+                    "Nieprawidłowa nazwa pliku",
+                    "Podana nazwa pliku wyjściowego nie zawiera poprawnych znaków.\n"
+                    "Wpisz inną nazwę lub zostaw pole puste, aby użyć nazwy pliku źródłowego.",
+                )
+                return
+
         output_dir = self._custom_output_dir or self._selected_file.parent
         self._last_output_dir = output_dir
         self._last_plain_text = ""
@@ -641,6 +699,7 @@ class MainWindow(QMainWindow):
             whisper_model=str(self.model_combo.currentData()),
             language=self.lang_combo.currentData(),
             output_formats=tuple(self.format_combo.currentData()),
+            output_stem=output_stem,
             ffmpeg_custom_path=self._custom_ffmpeg_path,
         )
 

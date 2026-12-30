@@ -27,6 +27,7 @@ class TaskOptions:
     whisper_model: str
     language: Optional[str]
     output_formats: tuple[str, ...]
+    output_stem: Optional[str] = None
     ffmpeg_custom_path: Optional[str] = None
 
 
@@ -76,7 +77,7 @@ class ProcessingWorker(QThread):
 
         try:
             media_for_whisper = opts.input_path
-            base_stem = opts.input_path.stem
+            base_stem = opts.output_stem or opts.input_path.stem
 
             if opts.do_convert_mp3:
                 step_prefix = "Krok 1/2: " if both_steps else ""
